@@ -9,13 +9,13 @@ Program ini memakai model **2 pos keuangan** seperti aplikasi bank digital & keu
 ---
 
 ## Identitas Kelompok 3
-*(Silakan lengkapi daftar anggota kelompok sebelum pengumpulan)*
 
 | No | Nama Lengkap | NIM |
 | --- | --- | --- |
-| 1 | Fanira Wahyu Mukti | `...` |
-| 2 | *(Anggota 2)* | `...` |
-| 3 | *(Anggota 3)* | `...` |
+| 1 | Fanira Wahyu Mukti | `20261200054` |
+| 2 | Kholid Abdullah | `20261200056` |
+| 3 | Kamiila Rizka Herawati | `20261200061` |
+| 4 | Tazkiya Aziza | `20261200072` |
 
 ---
 

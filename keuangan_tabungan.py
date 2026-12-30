@@ -1,6 +1,10 @@
 # ==========================================================
 # Program Pengelolaan Keuangan dan Tabungan Pribadi
-# Kelompok 3
+# Kelompok 3:
+#   1. Fanira Wahyu Mukti      (20261200054)
+#   2. Kholid Abdullah         (20261200056)
+#   3. Kamiila Rizka Herawati  (20261200061)
+#   4. Tazkiya Aziza           (20261200072)
 #
 # Pembagian 2 Pos Keuangan:
 #   1. Saldo Utama (Tabungan Biasa) -> Saldo awal, pemasukan,
