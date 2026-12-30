@@ -1,4 +1,4 @@
-"""Pengujian otomatis untuk Program Keuangan & Tabungan (Saldo Utama + Multi-Target)."""
+"""Pengujian otomatis untuk Program Keuangan & Tabungan (Paket Lengkap Kelompok 3)."""
 
 import io
 import unittest
@@ -7,7 +7,7 @@ from unittest.mock import patch
 import keuangan_tabungan as app
 
 
-class TestKeuanganTabunganDuaPos(unittest.TestCase):
+class TestKeuanganTabunganLengkap(unittest.TestCase):
     def setUp(self):
         self.saldo_awal = 1000000
         self.daftar_transaksi = [
@@ -45,6 +45,27 @@ class TestKeuanganTabunganDuaPos(unittest.TestCase):
             {"nama": "Liburan", "target": 2000000, "terkumpul": 500000},
         ]
 
+    def test_format_rupiah(self):
+        self.assertEqual(app.format_rupiah(0), "Rp 0")
+        self.assertEqual(app.format_rupiah(500), "Rp 500")
+        self.assertEqual(app.format_rupiah(15000), "Rp 15.000")
+        self.assertEqual(app.format_rupiah(1500000), "Rp 1.500.000")
+        self.assertEqual(app.format_rupiah(-250000), "-Rp 250.000")
+
+    def test_progress_bar(self):
+        self.assertEqual(app.buat_progress_bar(0, 10), "[----------]")
+        self.assertEqual(app.buat_progress_bar(50, 10), "[#####-----]")
+        self.assertEqual(app.buat_progress_bar(100, 10), "[##########]")
+        self.assertEqual(app.buat_progress_bar(130, 10), "[##########]")
+
+    def test_validasi_tanggal(self):
+        self.assertTrue(app.validasi_format_tanggal("30-12-2026"))
+        self.assertTrue(app.validasi_format_tanggal("01-01-2026"))
+        self.assertFalse(app.validasi_format_tanggal("abc"))
+        self.assertFalse(app.validasi_format_tanggal("32-12-2026"))
+        self.assertFalse(app.validasi_format_tanggal("10-13-2026"))
+        self.assertFalse(app.validasi_format_tanggal("30/12/2026"))
+
     def test_konsistensi_dua_pos_saldo(self):
         saldo_akhir = app.hitung_saldo_akhir(self.saldo_awal, self.daftar_transaksi)
         saldo_utama = app.hitung_saldo_utama(
@@ -52,65 +73,64 @@ class TestKeuanganTabunganDuaPos(unittest.TestCase):
         )
         total_target = app.hitung_total_tabungan_target(self.daftar_target)
 
-        # Total saldo: 1.000.000 + 4.000.000 - 600.000 = 4.400.000
         self.assertEqual(saldo_akhir, 4400000)
-        # Tabungan target: 1.500.000 + 500.000 = 2.000.000
         self.assertEqual(total_target, 2000000)
-        # Saldo utama (tabungan biasa): 4.400.000 - 2.000.000 = 2.400.000
         self.assertEqual(saldo_utama, 2400000)
-        # Saldo Utama + Tabungan Target selalu sama dengan Total Saldo Akhir
         self.assertEqual(saldo_utama + total_target, saldo_akhir)
 
-    def test_kelompokkan_kategori(self):
-        kel_keluar = app.kelompokkan_kategori(self.daftar_transaksi, "Pengeluaran")
-        self.assertEqual(len(kel_keluar["Makanan"]), 2)
-        self.assertEqual(len(kel_keluar["Transportasi"]), 1)
-        self.assertNotIn("Gaji", kel_keluar)
+    def test_pengeluaran_terbesar(self):
+        kat, nominal = app.cari_pengeluaran_terbesar(self.daftar_transaksi)
+        self.assertEqual(kat, "Makanan")
+        self.assertEqual(nominal, 500000)
 
-    def test_persentase_dan_status_tiap_target(self):
-        p1 = app.hitung_persentase_target(1500000, 5000000)
-        p2 = app.hitung_persentase_target(2000000, 2000000)
-        p3 = app.hitung_persentase_target(1600000, 2000000)
+    def test_hapus_target_mengembalikan_saldo_utama(self):
+        riwayat = []
+        saldo_utama_sebelum = app.hitung_saldo_utama(
+            self.saldo_awal, self.daftar_transaksi, self.daftar_target
+        )
+        # Hapus target ke-2 ('Liburan', terkumpul 500.000)
+        with patch("builtins.input", side_effect=["2", "y"]), patch(
+            "sys.stdout", io.StringIO()
+        ):
+            app.hapus_target_tabungan(self.daftar_target, riwayat)
 
-        self.assertEqual(p1, 30.0)
-        self.assertEqual(p2, 100.0)
-        self.assertEqual(p3, 80.0)
+        saldo_utama_sesudah = app.hitung_saldo_utama(
+            self.saldo_awal, self.daftar_transaksi, self.daftar_target
+        )
+        self.assertEqual(len(self.daftar_target), 1)
+        self.assertEqual(saldo_utama_sesudah, saldo_utama_sebelum + 500000)
+        self.assertEqual(len(riwayat), 1)
+        self.assertEqual(riwayat[0]["aksi"], "Tarik (Hapus Target)")
 
-        self.assertIn("Baru Dimulai", app.tentukan_status_target(p1))
-        self.assertIn("Tercapai", app.tentukan_status_target(p2))
-        self.assertIn("Hampir Tercapai", app.tentukan_status_target(p3))
-        self.assertIn("Belum ada dana", app.tentukan_status_target(0.0))
+    def test_hapus_transaksi(self):
+        # Hapus transaksi ke-4 (Pengeluaran Transportasi 100.000)
+        with patch("builtins.input", side_effect=["4", "y"]), patch(
+            "sys.stdout", io.StringIO()
+        ):
+            app.hapus_transaksi(
+                self.saldo_awal, self.daftar_transaksi, self.daftar_target
+            )
 
-    def test_alur_interaktif_lengkap(self):
-        # 1: Input saldo awal = 1000000
-        # 2: Pemasukan Gaji = 3500000
-        # 3: Pengeluaran Makanan = 500000 -> Total Saldo = 4000000
-        # 4: Kelola Tabungan Target:
-        #    - 1: Tambah 'Beli Laptop' (5000000)
-        #    - 1: Tambah 'Dana Darurat' (2000000)
-        #    - 3: Setor target 1 (Beli Laptop) = 1500000
-        #    - 3: Setor target 2 (Dana Darurat) = 800000
-        #    - 4: Tarik dari target 2 (Dana Darurat, konfirmasi 'y') = 300000 -> sisa 500000
-        #    - 0: Kembali
-        #    -> Tabungan Target = 2000000, Saldo Utama = 2000000, Total = 4000000
-        # 5: Lihat per kategori
-        # 6: Cek rincian saldo & target
-        # 7: Laporan lengkap
+        self.assertEqual(len(self.daftar_transaksi), 3)
+        self.assertEqual(
+            app.hitung_saldo_akhir(self.saldo_awal, self.daftar_transaksi), 4500000
+        )
+
+    def test_alur_interaktif_demo_dan_hapus(self):
+        # 9: Muat data contoh + Enter (jeda)
+        # 5: Lihat kategori + 'y' (lihat rincian) + Enter (jeda)
+        # 7: Laporan lengkap + Enter (jeda)
+        # 8: Hapus transaksi 3 (Transportasi 150rb) + 'y' + Enter (jeda)
+        # 4: Kelola target -> 5 (Hapus target 2 'Dana Darurat') + 'y' -> 0 (Kembali)
+        # 6: Cek rincian saldo & target + Enter (jeda)
         # 0: Keluar
         masukan = [
-            "1", "1000000",
-            "2", "30-12-2026", "1", "3500000", "Gaji bulanan",
-            "3", "30-12-2026", "1", "500000", "Belanja bulanan",
-            "4",
-            "1", "Beli Laptop", "5000000",
-            "1", "Dana Darurat", "2000000",
-            "3", "1", "30-12-2026", "1500000", "Tabung laptop",
-            "3", "2", "30-12-2026", "800000", "Tabung darurat",
-            "4", "2", "y", "30-12-2026", "300000", "Keperluan mendadak",
-            "0",
-            "5",
-            "6",
-            "7",
+            "9", "",
+            "5", "y", "",
+            "7", "",
+            "8", "3", "y", "",
+            "4", "5", "2", "y", "0",
+            "6", "",
             "0",
         ]
 
@@ -121,14 +141,15 @@ class TestKeuanganTabunganDuaPos(unittest.TestCase):
             app.main()
 
         hasil = output_buf.getvalue()
-        self.assertIn("Saldo Utama (Tabungan Biasa) : Rp 2000000", hasil)
-        self.assertIn("Tabungan Target (2 target)   : Rp 2000000", hasil)
-        self.assertIn("TOTAL SALDO AKHIR            : Rp 4000000", hasil)
-        self.assertIn("Beli Laptop", hasil)
-        self.assertIn("Dana Darurat", hasil)
-        self.assertIn("30.0 %", hasil)   # 1.5jt / 5jt
-        self.assertIn("25.0 %", hasil)   # 500rb / 2jt
-        self.assertIn("28.57 %", hasil)  # Total gabungan: 2jt / 7jt
+        # Data contoh awal: Saldo Akhir 4.400.000, Target 3.000.000, Utama 1.400.000
+        self.assertIn("Rp 4.400.000", hasil)
+        self.assertIn("Makanan (Rp 550.000 / 40.7 %)", hasil)
+        self.assertIn("28.4 % dari pemasukan", hasil)
+        self.assertIn("[############--------] 60.0 %", hasil)
+        # Setelah hapus Transportasi 150rb (+150rb) dan hapus target Dana Darurat (+1.2jt ke Utama):
+        # Saldo Akhir = 4.550.000, Target = 1.800.000, Utama = 2.750.000
+        self.assertIn("Saldo Utama (Tabungan Biasa) : Rp 2.750.000", hasil)
+        self.assertIn("TOTAL SALDO AKHIR            : Rp 4.550.000", hasil)
 
 
 if __name__ == "__main__":
